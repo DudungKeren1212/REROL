@@ -1,0 +1,16 @@
+{
+  "type": "preload-native",
+  "name": "Rerolls",
+  "description": "Reroll the enchanting table's offers with one button press. Targeted at Minecraft 1.26.70.x and 1.26.71.1 for LeviLauncher.",
+  "author": "Electrocharge",
+  "version": "1.5.0",
+  "entry": "libRerolls.so",
+  "minecraft_versions": [
+    "1.26.70",
+    "1.26.70.1",
+    "1.26.70.2",
+    "1.26.71.1"
+  ],
+  "overwrite_files": [],
+  "overwrite_folders": []
+}

@@ -1,0 +1,84 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  MOD_NAME: Rerolls
+  NDK_VERSION: r29
+
+jobs:
+  build:
+    name: Build & Release (android-arm64-v8a)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+
+      - name: Setup CMake and Ninja
+        run: |
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y cmake ninja-build
+          fi
+          cmake --version
+          ninja --version
+
+      - name: Cache CMake dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps
+          key: cmake-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            cmake-${{ runner.os }}-
+
+      - name: Configure
+        run: |
+          NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${NDK}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Package .levipack
+        id: locate
+        run: bash scripts/package_levipack.sh "$MOD_NAME" build
+
+      - name: Show packaged build files
+        run: |
+          echo "Build number: ${{ github.run_number }}"
+          echo "SHA: ${{ github.sha }}"
+          echo "Build outputs:"
+          ls -lh "${{ steps.locate.outputs.so_file }}"
+          ls -lh "${{ steps.locate.outputs.pack_file }}"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rerolls-${{ github.run_number }}
+          path: |
+            ${{ steps.locate.outputs.so_file }}
+            ${{ steps.locate.outputs.pack_file }}
+          if-no-files-found: error
+          retention-days: 30
